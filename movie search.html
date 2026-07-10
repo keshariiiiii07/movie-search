@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movie Search</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: rgba(12, 24, 44, 0.9);
+      --text: #f4f7fb;
+      --muted: #9fb0c7;
+      --accent: #ff6b6b;
+      --accent-2: #4cc9f0;
+      --border: rgba(255,255,255,0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, var(--bg), #15253f 60%, #0f172a);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.25);
+      backdrop-filter: blur(10px);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.8rem, 3vw, 2.8rem);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin: 0 0 24px;
+      max-width: 650px;
+      line-height: 1.6;
+    }
+
+    form {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    input {
+      flex: 1;
+      min-width: 240px;
+      padding: 14px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      outline: none;
+      font-size: 1rem;
+    }
+
+    button {
+      padding: 14px 20px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(76, 201, 240, 0.25);
+    }
+
+    .status {
+      color: var(--muted);
+      min-height: 24px;
+      margin-bottom: 20px;
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255,255,255,0.25);
+    }
+
+    .card img {
+      width: 100%;
+      height: 320px;
+      object-fit: cover;
+      display: block;
+      background: #0d1729;
+    }
+
+    .card-body {
+      padding: 14px;
+    }
+
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px;
+      border: 1px dashed var(--border);
+      border-radius: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .hero { padding: 20px; }
+      .card img { height: 280px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1>Search for your next favorite movie</h1>
+      <p class="subtitle">Enter a title and discover films with posters, release years, and genres at a glance.</p>
+
+      <form id="searchForm">
+        <input id="searchInput" type="text" placeholder="Try: Inception, Spider-Man, Barbie" aria-label="Movie title" />
+        <button type="submit">Search</button>
+      </form>
+
+      <div id="status" class="status">Start typing to search movies.</div>
+      <div id="results" class="results"></div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('searchForm');
+    const input = document.getElementById('searchInput');
+    const results = document.getElementById('results');
+    const status = document.getElementById('status');
+
+    async function searchMovies(query) {
+      const trimmed = query.trim();
+      if (!trimmed) {
+        status.textContent = 'Please enter a movie title.';
+        return;
+      }
+
+      status.textContent = `Searching for “${trimmed}”...`;
+      results.innerHTML = '';
+
+      try {
+        const response = await fetch(`https://www.omdbapi.com/?apikey=7bc0a10a&s=${encodeURIComponent(trimmed)}`);
+        const data = await response.json();
+
+        if (data.Response === 'False') {
+          status.textContent = data.Error || 'No movies found.';
+          results.innerHTML = '<div class="empty">Try another title or check your spelling.</div>';
+          return;
+        }
+
+        const movies = data.Search || [];
+        if (!movies.length) {
+          status.textContent = 'No results found.';
+          results.innerHTML = '<div class="empty">No movies matched your search.</div>';
+          return;
+        }
+
+        status.textContent = `Showing ${movies.length} movie${movies.length > 1 ? 's' : ''}.`;
+        results.innerHTML = movies.map(movie => `
+          <article class="card">
+            <img src="${movie.Poster && movie.Poster !== 'N/A' ? movie.Poster : 'https://via.placeholder.com/300x450?text=No+Poster'}" alt="${movie.Title} poster" />
+            <div class="card-body">
+              <h3>${movie.Title}</h3>
+              <p class="meta">${movie.Year} • ${movie.Type}</p>
+            </div>
+          </article>
+        `).join('');
+      } catch (error) {
+        status.textContent = 'Something went wrong while loading movies.';
+        results.innerHTML = '<div class="empty">Please try again in a moment.</div>';
+      }
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      searchMovies(input.value);
+    });
+
+    searchMovies('Inception');
+  </script>
+</body>
+</html>
